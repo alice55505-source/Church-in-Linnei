@@ -524,6 +524,7 @@ async function loadRecon() {
             上傳存簿照片 / 網銀截圖
             <input type="file" accept="image/*" class="hidden" id="bankFile" onchange="handleBankFileSelect(this)">
           </label>
+          <img id="bankFilePreview" class="hidden rounded-xl border border-slate-100 max-h-48 cursor-pointer">
           <button id="submitReconBtn" onclick="submitRecon('${month}')" class="w-full bg-slate-800 text-white py-2.5 rounded-xl font-black text-lg">送出本月對帳</button>
         </div>`;
       window.__bankFileKey = null;
@@ -560,6 +561,13 @@ async function handleBankFileSelect(input) {
   try {
     window.__bankFileKey = await uploadFile(file);
     if (label) label.firstChild.textContent = '已上傳照片（可重新選擇更換）';
+    const preview = document.getElementById('bankFilePreview');
+    if (preview) {
+      const url = fileUrl(window.__bankFileKey);
+      preview.src = url;
+      preview.onclick = () => openImagePreview(url);
+      preview.classList.remove('hidden');
+    }
   } catch (e) {
     toast(e.message, true);
     window.__bankFileKey = null;
