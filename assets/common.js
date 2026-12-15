@@ -143,52 +143,7 @@ function makeSignaturePad(canvas) {
   };
 }
 
-// 手機拍照常常是好幾 MB 甚至超過 10MB，上傳慢、容易被伺服器擋掉或逾時，
-// 看起來就像按了沒反應。上傳前先縮圖壓縮，體積通常可以降到幾百 KB。
-// 某些瀏覽器（尤其部分手機 WebView）在圖片格式無法解碼時，canvas.toBlob
-// 或 <img> 的 onload/onerror 可能都不會觸發，導致整個流程卡住不動、沒有
-// 任何錯誤訊息。所以整段壓縮都包在時限內，超過時間就直接放棄壓縮、
-// 改用原始檔案上傳，不讓使用者卡在「按了沒反應」。
-async function compressImageFile(file, maxDim = 1600, quality = 0.8) {
-  if (!file.type || !file.type.startsWith('image/') || file.type === 'image/gif') return file;
-  const compress = (async () => {
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('讀取圖片失敗'));
-      reader.readAsDataURL(file);
-    });
-    const img = await new Promise((resolve, reject) => {
-      const im = new Image();
-      im.onload = () => resolve(im);
-      im.onerror = () => reject(new Error('圖片格式無法讀取'));
-      im.src = dataUrl;
-    });
-    const { width, height } = img;
-    if (width <= maxDim && height <= maxDim && file.size <= 1.5 * 1024 * 1024) return file;
-    const scale = Math.min(1, maxDim / Math.max(width, height));
-    const w = Math.max(1, Math.round(width * scale));
-    const h = Math.max(1, Math.round(height * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-    const blob = await new Promise((resolve, reject) => {
-      canvas.toBlob(b => b ? resolve(b) : reject(new Error('壓縮失敗')), 'image/jpeg', quality);
-    });
-    if (blob.size >= file.size) return file;
-    return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
-  })();
-  const timeout = new Promise(resolve => setTimeout(() => resolve(file), 8000));
-  try {
-    return await Promise.race([compress, timeout]);
-  } catch (e) {
-    return file;
-  }
-}
-
 async function uploadFile(file) {
-  file = await compressImageFile(file);
   const fd = new FormData();
   fd.append('file', file);
   const controller = new AbortController();
