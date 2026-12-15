@@ -145,9 +145,13 @@ function makeSignaturePad(canvas) {
 
 // 手機拍照常常是好幾 MB 甚至超過 10MB，上傳慢、容易被伺服器擋掉或逾時，
 // 看起來就像按了沒反應。上傳前先縮圖壓縮，體積通常可以降到幾百 KB。
+// 某些瀏覽器（尤其部分手機 WebView）在圖片格式無法解碼時，canvas.toBlob
+// 或 <img> 的 onload/onerror 可能都不會觸發，導致整個流程卡住不動、沒有
+// 任何錯誤訊息。所以整段壓縮都包在時限內，超過時間就直接放棄壓縮、
+// 改用原始檔案上傳，不讓使用者卡在「按了沒反應」。
 async function compressImageFile(file, maxDim = 1600, quality = 0.8) {
   if (!file.type || !file.type.startsWith('image/') || file.type === 'image/gif') return file;
-  try {
+  const compress = (async () => {
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
@@ -169,9 +173,15 @@ async function compressImageFile(file, maxDim = 1600, quality = 0.8) {
     canvas.width = w;
     canvas.height = h;
     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (!blob || blob.size >= file.size) return file;
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('壓縮失敗')), 'image/jpeg', quality);
+    });
+    if (blob.size >= file.size) return file;
     return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  })();
+  const timeout = new Promise(resolve => setTimeout(() => resolve(file), 8000));
+  try {
+    return await Promise.race([compress, timeout]);
   } catch (e) {
     return file;
   }
