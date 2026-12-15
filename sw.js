@@ -1,4 +1,4 @@
-const CACHE_NAME = 'linnei-accounting-v4';
+const CACHE_NAME = 'linnei-accounting-v5';
 const SHELL_FILES = [
   '/', '/index.html', '/income.html', '/ledger.html',
   '/manifest.webmanifest', '/assets/common.js',
