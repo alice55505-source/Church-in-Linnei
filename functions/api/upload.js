@@ -9,7 +9,7 @@ export async function onRequestPost({ request, env }) {
   const form = await request.formData().catch(() => null);
   const file = form && form.get('file');
   if (!file || typeof file === 'string') return badRequest('缺少檔案');
-  if (file.size > 8 * 1024 * 1024) return badRequest('檔案過大（限 8MB）');
+  if (file.size > 15 * 1024 * 1024) return badRequest('檔案過大（限 15MB）');
 
   const ext = ((file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
   const key = `uploads/${uid()}.${ext}`;
