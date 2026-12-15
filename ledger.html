@@ -524,7 +524,7 @@ async function loadRecon() {
             上傳存簿照片 / 網銀截圖
             <input type="file" accept="image/*" class="hidden" id="bankFile">
           </label>
-          <button onclick="submitRecon('${month}')" class="w-full bg-slate-800 text-white py-2.5 rounded-xl font-black text-lg">送出本月對帳</button>
+          <button id="submitReconBtn" onclick="submitRecon('${month}')" class="w-full bg-slate-800 text-white py-2.5 rounded-xl font-black text-lg">送出本月對帳</button>
         </div>`;
       return;
     }
@@ -554,12 +554,18 @@ async function submitRecon(month) {
   const file = fileInput.files[0];
   if (bank_balance === '') return toast('請輸入銀行帳戶實際餘額', true);
   if (!file) return toast('請上傳存簿照片或網銀截圖', true);
+  const btn = document.getElementById('submitReconBtn');
+  const originalText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '上傳中…'; btn.classList.add('opacity-60'); }
   try {
     const file_key = await uploadFile(file);
     await api('/api/ledger/reconciliation', { method: 'POST', body: { month, bank_balance, file_key } });
     toast('已送出，請按確認完成');
     loadRecon();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+    if (btn) { btn.disabled = false; btn.textContent = originalText; btn.classList.remove('opacity-60'); }
+  }
 }
 async function reconEditBalance(month, current) {
   const v = prompt('銀行帳戶實際餘額', current || '');

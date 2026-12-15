@@ -146,7 +146,17 @@ function makeSignaturePad(canvas) {
 async function uploadFile(file) {
   const fd = new FormData();
   fd.append('file', file);
-  const res = await fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
+  let res;
+  try {
+    res = await fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd, signal: controller.signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('上傳逾時，請檢查網路後再試一次');
+    throw new Error('上傳失敗，請檢查網路後再試一次');
+  } finally {
+    clearTimeout(timeoutId);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || '上傳失敗');
   return data.key;
