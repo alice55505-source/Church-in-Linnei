@@ -520,12 +520,13 @@ async function loadRecon() {
         <p class="text-base text-slate-500 font-bold">記帳累計結餘：${computed}</p>
         <div class="space-y-2 mt-2">
           <input type="number" id="bankBalance" placeholder="銀行帳戶實際餘額" class="w-full px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl outline-none text-lg font-bold">
-          <label class="block text-[15px] bg-slate-100 text-slate-600 px-3 py-2 rounded-xl font-black cursor-pointer text-center">
+          <label id="bankFileLabel" class="block text-[15px] bg-slate-100 text-slate-600 px-3 py-2 rounded-xl font-black cursor-pointer text-center">
             上傳存簿照片 / 網銀截圖
-            <input type="file" accept="image/*" class="hidden" id="bankFile">
+            <input type="file" accept="image/*" class="hidden" id="bankFile" onchange="handleBankFileSelect(this)">
           </label>
           <button id="submitReconBtn" onclick="submitRecon('${month}')" class="w-full bg-slate-800 text-white py-2.5 rounded-xl font-black text-lg">送出本月對帳</button>
         </div>`;
+      window.__bankFileKey = null;
       return;
     }
     const r = data.record;
@@ -548,18 +549,32 @@ async function loadRecon() {
     `;
   } catch (e) { toast(e.message, true); }
 }
+// 跟其他照片上傳欄位一樣，選好照片就立刻上傳，不要等按下「送出」才去讀取檔案
+// （部分手機瀏覽器/App 內建瀏覽器，選完照片隔一段時間再讀取會抓不到檔案）
+async function handleBankFileSelect(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const label = document.getElementById('bankFileLabel');
+  const originalText = label ? label.firstChild.textContent : '';
+  if (label) label.firstChild.textContent = '上傳中…';
+  try {
+    window.__bankFileKey = await uploadFile(file);
+    if (label) label.firstChild.textContent = '已上傳照片（可重新選擇更換）';
+  } catch (e) {
+    toast(e.message, true);
+    window.__bankFileKey = null;
+    if (label) label.firstChild.textContent = originalText;
+  }
+}
 async function submitRecon(month) {
   const bank_balance = document.getElementById('bankBalance').value;
-  const fileInput = document.getElementById('bankFile');
-  const file = fileInput.files[0];
   if (bank_balance === '') return toast('請輸入銀行帳戶實際餘額', true);
-  if (!file) return toast('請上傳存簿照片或網銀截圖', true);
+  if (!window.__bankFileKey) return toast('請上傳存簿照片或網銀截圖', true);
   const btn = document.getElementById('submitReconBtn');
   const originalText = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = '上傳中…'; btn.classList.add('opacity-60'); }
+  if (btn) { btn.disabled = true; btn.textContent = '送出中…'; btn.classList.add('opacity-60'); }
   try {
-    const file_key = await uploadFile(file);
-    await api('/api/ledger/reconciliation', { method: 'POST', body: { month, bank_balance, file_key } });
+    await api('/api/ledger/reconciliation', { method: 'POST', body: { month, bank_balance, file_key: window.__bankFileKey } });
     toast('已送出，請按確認完成');
     loadRecon();
   } catch (e) {
